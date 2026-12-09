@@ -1,0 +1,32 @@
+# Java / Gradle
+.gradle/
+build/
+out/
+*.class
+*.jar
+
+# IDE and OS
+.idea/
+.vs/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Exported maps and client assets
+output/
+artifacts/
+*.unr
+*.utx
+*.usx
+*.ukx
+*.u
+*.fbx
+*.png
+*.tga
+*.dds
+*.bin
+
+# Logs and temporary files
+*.log
+*.tmp
