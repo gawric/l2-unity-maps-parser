@@ -42,8 +42,13 @@ if (-not (Test-Path $javac) -or -not (Test-Path $java)) {
 
 $classes = Join-Path $root "SaveMap/out"
 New-Item -ItemType Directory -Force -Path $classes | Out-Null
-& $javac -encoding UTF-8 -sourcepath (Join-Path $root "SaveMap/src") -d $classes `
-    (Join-Path $root "SaveMap/src/savemap/square/Square.java")
+$sources = @(
+    (Join-Path $root "SaveMap/src/savemap/square/Square.java"),
+    (Join-Path $root "SaveMap/src/savemap/square/ConstantColors.java"),
+    (Join-Path $root "SaveMap/src/savemap/square/MaterialModifiers.java"),
+    (Join-Path $root "SaveMap/src/savemap/unr/UnrVertMeshReader.java")
+)
+& $javac -encoding UTF-8 -sourcepath (Join-Path $root "SaveMap/src") -d $classes @sources
 if ($LASTEXITCODE -ne 0) {
     throw "SaveMap compilation failed with exit code $LASTEXITCODE."
 }

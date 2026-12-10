@@ -16,6 +16,7 @@ Thumbs.db
 # Exported maps and client assets
 output/
 artifacts/
+.work/
 *.unr
 *.utx
 *.usx
