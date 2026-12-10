@@ -97,34 +97,34 @@ Coordinates and numeric values remain in Unreal units/space; the Unity importer 
 
 ---
 
-# Подробное руководство для разработчиков
+# Detailed developer guide
 
-## Общая схема
+## Overview
 
-Перенос одного квадрата состоит из трёх этапов:
+Importing one map square consists of three stages:
 
 ```text
 UNR
-  → Java-разбор и JSON
-  → FBX / PNG / материалы / ресурсы эффектов через UModel и Blender
-  → L2SquareBuilder в Unity
+  → Java parsing and JSON
+  → FBX / PNG / materials / effect assets through UModel and Blender
+  → L2SquareBuilder in Unity
   → Assets/Resources/Scenes/<MapId>.unity
 ```
 
-Одного JSON недостаточно для построения сцены. Если отсутствуют FBX, PNG или material table, Unity не сможет корректно восстановить карту. Исходный клиент используется только как источник данных: скрипты не изменяют его файлы.
+JSON alone is not enough to build a scene. If FBX, PNG or material table data is missing, Unity cannot correctly reconstruct the map. The source client is used only as a data source: the scripts do not modify its files.
 
-## 1. Настройка путей
+## 1. Configuring paths
 
-Никакой существующий файл редактировать не нужно. Следующий блок вставляется в PowerShell и задаёт переменные только для текущего окна:
+You do not need to edit any existing file. Paste the following block into PowerShell to define variables for the current window only:
 
 ```powershell
-# Корень клона https://github.com/gawric/l2-unity-maps-parser
+# Root of the https://github.com/gawric/l2-unity-maps-parser clone
 $Parser = "D:\work\l2-unity-maps-parser"
 
-# Корень Unity-проекта: именно каталог l2-unity, внутри которого есть Assets.
+# Unity project root: the l2-unity directory itself, containing Assets.
 $UnityProject = "D:\work\Unity-Client-for-L2J\l2-unity"
 
-# Корень клиента High Elf: внутри есть Maps, Textures, StaticMeshes и system.
+# High Elf client root: contains Maps, Textures, StaticMeshes and system.
 $ClientRoot = "D:\L2\Client"
 
 $UModelExe = "D:\tools\UModel\umodel_64.exe"
@@ -137,20 +137,20 @@ $MapFile = Join-Path $ClientRoot "Maps\${MapId}_Classic.unr"
 $MapOut = Join-Path $UnityProject "Assets\Resources\Data\Maps\$MapId"
 ```
 
-После закрытия PowerShell эти переменные исчезают. Для нового окна блок нужно вставить заново. Персональные пути не следует вписывать в файлы репозитория.
+These variables disappear when PowerShell is closed. Paste the block again in each new window. Do not write personal paths into repository files.
 
-Идентификатор карты не содержит расширение и суффикс `_Classic`:
+The map ID contains neither the extension nor the `_Classic` suffix:
 
 ```text
 20_18_Classic.unr  → MapId = 20_18
 Lobby01_Classic.unr → MapId = Lobby01
 ```
 
-Каталог `Assets/Resources/Data/Maps/<MapId>` должен совпадать с полем `id` в `square.json`.
+The `Assets/Resources/Data/Maps/<MapId>` directory must match the `id` field in `square.json`.
 
-## 2. Только генерация JSON
+## 2. JSON generation only
 
-Этот вариант нужен для разработки парсера или проверки данных. UModel, Blender и Unity при этом не запускаются:
+Use this option for parser development or data inspection. UModel, Blender and Unity are not launched:
 
 ```powershell
 & "$Parser\tools\Build-Map-Json.ps1" `
@@ -161,50 +161,50 @@ Lobby01_Classic.unr → MapId = Lobby01
   -UnityTextures "$UnityProject\Assets\Resources\Data\Textures"
 ```
 
-Скрипт компилирует Java-читатели, при необходимости собирает `L2Engine.jar` через Gradle и записывает JSON в `$MapOut`.
+The script compiles the Java readers, builds `L2Engine.jar` through Gradle when necessary, and writes JSON to `$MapOut`.
 
-Основные результаты:
+Main outputs:
 
 ```text
-square.json                    — manifest и порядок частей карты
-bsp-walls.json                 — BSP-стены
-floors.json                    — BSP-полы
-zone-environments.json         — ZoneInfo и BSP-дерево зон
-static-meshes.json             — StaticMesh и movable-акторы
-static-mesh-sun-masks.json     — исходные солнечные маски
-static-mesh-vertices.json      — вершины исходных USX
-terrain-quads.json             — геометрия Terrain
-terrain-layers.json            — diffuse-слои и AlphaMap
-terrain-shadows.json/.bin      — восемь исходных слотов теней
-lights.json                    — Light и Corona
-effects.json                   — Emitter и их параметры
+square.json                    — manifest and map part order
+bsp-walls.json                 — BSP walls
+floors.json                    — BSP floors
+zone-environments.json         — ZoneInfo and the BSP zone tree
+static-meshes.json             — StaticMesh and movable actors
+static-mesh-sun-masks.json     — original sun masks
+static-mesh-vertices.json      — original USX vertices
+terrain-quads.json             — Terrain geometry
+terrain-layers.json            — diffuse layers and AlphaMap
+terrain-shadows.json/.bin      — eight original shadow slots
+lights.json                    — Light and Corona
+effects.json                   — Emitters and their parameters
 ```
 
-Состав зависит от карты. Успешное завершение содержит:
+The exact outputs depend on the map. Successful completion includes:
 
 ```text
 square=20_18 file=...\square.json
 JSON export completed: ...
 ```
 
-Проверить manifest:
+Inspect the manifest:
 
 ```powershell
 Get-Content "$MapOut\square.json"
 ```
 
-Полезные параметры:
+Useful options:
 
-- `-SkipEffects` — не экспортировать Emitter;
-- `-SkipEngineBuild` — пропустить engine, точные солнечные маски и USX-вершины;
-- `-EngineJar <path>` — использовать уже собранный engine;
-- `-GradleCommand <command>` — указать Gradle вручную.
+- `-SkipEffects` — do not export Emitters;
+- `-SkipEngineBuild` — skip the engine, exact sun masks and USX vertices;
+- `-EngineJar <path>` — use an existing engine build;
+- `-GradleCommand <command>` — specify Gradle manually.
 
-`SkipEngineBuild` предназначен для диагностики, а не для полного переноса с солнечными масками.
+`SkipEngineBuild` is intended for diagnostics, not for a complete import with sun masks.
 
-## 3. Генерация JSON и всех ресурсов без Unity
+## 3. Generating JSON and all assets without Unity
 
-Это рекомендуемый первый этап полного переноса. Он заново создаёт JSON, поэтому отдельно запускать `Build-Map-Json.ps1` перед ним необязательно:
+This is the recommended first stage of a complete import. It regenerates the JSON, so running `Build-Map-Json.ps1` separately beforehand is unnecessary:
 
 ```powershell
 & "$Parser\tools\Export-Map.ps1" `
@@ -218,16 +218,16 @@ Get-Content "$MapOut\square.json"
   -SkipUnityBuild
 ```
 
-Помимо JSON скрипт:
+In addition to JSON, the script:
 
-1. Находит уникальные StaticMesh в `static-meshes.json`.
-2. Экспортирует USX через UModel и конвертирует PSKX в world-space FBX через Blender.
-3. Читает исходные слоты материалов и создаёт `static-mesh-materials.json`.
-4. Разрешает Diffuse, Shader, Texture, TexPanner, alpha, Specular и другие поддержанные каналы.
-5. Экспортирует PNG для StaticMesh, BSP, Terrain и Corona.
-6. Подготавливает PSK/PSKX, VertMesh VAT и материалы эффектов, если не задан `-SkipEffects`.
+1. Finds unique StaticMeshes in `static-meshes.json`.
+2. Exports USX through UModel and converts PSKX to world-space FBX through Blender.
+3. Reads original material slots and creates `static-mesh-materials.json`.
+4. Resolves Diffuse, Shader, Texture, TexPanner, alpha, Specular and other supported channels.
+5. Exports PNG files for StaticMesh, BSP, Terrain and Corona.
+6. Prepares PSK/PSKX, VertMesh VAT and effect materials unless `-SkipEffects` is specified.
 
-Основные каталоги Unity после этого этапа:
+Main Unity directories after this stage:
 
 ```text
 Assets/Resources/Data/Maps/<MapId>/
@@ -236,11 +236,11 @@ Assets/Resources/Data/Textures/<package>/<texture>.png
 SourcePackages/L2ViewerExtract/Meshes/
 ```
 
-Временные пакеты, PSKX, кеши и логи по умолчанию находятся в `$Parser/.work`. Этот каталог исключён из Git. Другой каталог задаётся параметром `-Workspace`.
+Temporary packages, PSKX files, caches and logs are stored in `$Parser/.work` by default. This directory is excluded from Git. Use `-Workspace` to select another directory.
 
-## 4. Создание сцены Unity
+## 4. Building the Unity scene
 
-Перед batch-запуском закройте Unity Editor, если этот проект уже открыт. JSON и все связанные ресурсы должны находиться в каталогах из предыдущего этапа.
+Close Unity Editor before the batch run if this project is already open. JSON and all referenced assets must be in the directories created during the previous stage.
 
 ```powershell
 $UnityLog = Join-Path $Parser ".work\analysis\$MapId-unity.log"
@@ -262,21 +262,21 @@ $process = Start-Process `
   -PassThru
 
 if ($process.ExitCode -ne 0) {
-  throw "Unity завершился с ошибкой $($process.ExitCode). См. $UnityLog"
+  throw "Unity exited with error $($process.ExitCode). See $UnityLog"
 }
 ```
 
-`L2SquareBuilder` не читает UNR и не запускает UModel. Он читает `square.json`, последовательно вызывает обработчики `parts[]`, создаёт геометрию и сохраняет сцену:
+`L2SquareBuilder` does not read UNR or launch UModel. It reads `square.json`, calls the `parts[]` handlers in sequence, creates geometry and saves the scene:
 
 ```text
 Assets/Resources/Scenes/<MapId>.unity
 ```
 
-Сцена автоматически добавляется в Unity Build Settings.
+The scene is automatically added to Unity Build Settings.
 
-## 5. Полный перенос одной командой
+## 5. Complete import with one command
 
-Если отдельный контроль ресурсов не нужен, весь pipeline запускается так:
+If you do not need to inspect assets separately, run the entire pipeline as follows:
 
 ```powershell
 & "$Parser\tools\Export-Map.ps1" `
@@ -290,29 +290,29 @@ Assets/Resources/Scenes/<MapId>.unity
   -JavaHome $JavaHome
 ```
 
-Скрипт последовательно выполняет JSON → ресурсы → Unity scene и проверяет итоговый лог.
+The script performs JSON → assets → Unity scene in sequence and checks the final log.
 
-## 6. Проверка результата
+## 6. Verifying the result
 
-В логе Unity должна быть строка:
+The Unity log must contain:
 
 ```text
 Square <MapId> built
 ```
 
-Если у карты есть `staticMeshSunMasks`, дополнительно требуется:
+If the map has `staticMeshSunMasks`, the log must also contain:
 
 ```text
 Sun masks applied=... unplaced=... missing=... noSource=... failed=0 ...
 ```
 
-Если есть `terrainShadows`, должна быть подтверждающая строка с исходной сеткой:
+If it has `terrainShadows`, there must be a confirmation line with the original grid:
 
 ```text
 Terrain shadows slots=8 ...
 ```
 
-Также следует искать в логе:
+Also search the log for:
 
 ```text
 error CS
@@ -321,66 +321,66 @@ Scripts have compiler errors
 Exception
 ```
 
-Успешный exit code подтверждает сборку, но не доказывает визуальное совпадение с клиентом. Финальную сцену нужно открыть в Unity и сравнить с оригиналом при одинаковом времени суток.
+A successful exit code confirms the build but does not prove a visual match with the client. Open the final scene in Unity and compare it with the original at the same time of day.
 
-### Повторная генерация
+### Regeneration
 
-`L2SquareBuilder` считает `.unity` генерируемым результатом. При повторной сборке он удаляет корневые объекты, не перечисленные в `build.json.preserve`. Ручные объекты нужно хранить отдельно или явно добавить в `preserve`.
+`L2SquareBuilder` treats `.unity` as generated output. On rebuild it removes root objects not listed in `build.json.preserve`. Keep manually added objects separately or explicitly add them to `preserve`.
 
 ---
 
-# Главные файлы проекта
+# Main project files
 
 ## l2-unity
 
-Все пути ниже относительны к корню `l2-unity`.
+All paths below are relative to the `l2-unity` root.
 
-### Входная точка и координаторы
+### Entry point and coordinators
 
-| Файл | Назначение |
+| File | Purpose |
 |---|---|
-| `Assets/Editor/L2World/Square/L2SquareBuilder.cs` | Главная точка сборки. Читает `-l2Map`, открывает `square.json`, вызывает обработчики и сохраняет сцену. Batch entry point: `L2SquareBuilder.BuildFromArgs`. |
-| `Assets/Editor/L2World/Square/L2SquareMesh.cs` | Размещение BSP-стен и полов, mesh и lightmap UV. |
-| `Assets/Editor/L2World/Square/L2SquareActors.cs` | Создание StaticMesh/movable-акторов, transforms и материалов. |
-| `Assets/Editor/L2World/Square/L2SquareZones.cs` | Перенос ZoneInfo и исходного BSP zone tree. |
+| `Assets/Editor/L2World/Square/L2SquareBuilder.cs` | Main build entry point. Reads `-l2Map`, opens `square.json`, invokes handlers and saves the scene. Batch entry point: `L2SquareBuilder.BuildFromArgs`. |
+| `Assets/Editor/L2World/Square/L2SquareMesh.cs` | Placement of BSP walls and floors, meshes and lightmap UVs. |
+| `Assets/Editor/L2World/Square/L2SquareActors.cs` | Creation of StaticMesh/movable actors, transforms and materials. |
+| `Assets/Editor/L2World/Square/L2SquareZones.cs` | Import of ZoneInfo and the original BSP zone tree. |
 
-### Terrain, свет и эффекты
+### Terrain, lighting and effects
 
-| Файл | Назначение |
+| File | Purpose |
 |---|---|
-| `L2SquareTerrain.cs` в том же каталоге | Terrain G16, высоты и отверстия. |
-| `L2SquareTerrainLayers.cs` | Diffuse-слои и AlphaMap ландшафта. |
-| `L2SquareTerrainShadows.cs` | Исходные восемь слотов теней TerrainSector. |
-| `L2SquareSunMasks.cs` | Перенос солнечных масок USX на вершины Unity Mesh. |
-| `L2SquareLights.cs` | Исходные Light и видимые Corona. |
-| `L2SquareEffects.cs` | Создание картовых Emitter по `effects.json`. |
-| `L2SquareTextureAnimation.cs` | Подключение исходных текстурных анимаций. |
+| `L2SquareTerrain.cs` in the same directory | Terrain G16, heights and holes. |
+| `L2SquareTerrainLayers.cs` | Landscape diffuse layers and AlphaMap. |
+| `L2SquareTerrainShadows.cs` | Original eight TerrainSector shadow slots. |
+| `L2SquareSunMasks.cs` | Transfer of USX sun masks to Unity Mesh vertices. |
+| `L2SquareLights.cs` | Original Lights and visible Coronas. |
+| `L2SquareEffects.cs` | Creation of map Emitters from `effects.json`. |
+| `L2SquareTextureAnimation.cs` | Connection of original texture animations. |
 
-### Runtime-компоненты
+### Runtime components
 
-| Файл | Назначение |
+| File | Purpose |
 |---|---|
-| `Assets/Scripts/Rendering/L2BspLightmapVariants.cs` | Выбор исходного BSP lightmap variant по времени суток. |
-| `Assets/Scripts/Rendering/L2StaticMeshActorLight.cs` | Световые параметры StaticMesh-актора. |
-| `Assets/Scripts/Rendering/L2StaticMeshLocalLighting.cs` | Пересчёт local-light vertex colors. |
-| `Assets/Scripts/Rendering/L2StaticMeshVertexDatabase.cs` | Доступ к исходным USX-вершинам и соответствиям. |
-| `Assets/Scripts/Rendering/L2MovableStaticMeshActor.cs` | Движение `L2MovableStaticMeshActor`. |
-| `Assets/Scripts/Rendering/L2LegacyMovableStaticMeshActor.cs` | Движение старого `MovableStaticMeshActor`. |
-| `Assets/Scripts/Rendering/L2SquareSunMask.cs` | Runtime-диагностика и применение данных солнечных масок. |
-| `Assets/Scripts/Rendering/L2ZoneEnvironment.cs` | Выбор ZoneInfo камеры и внутренний туман. |
-| `Assets/Scripts/Rendering/L2MapCorona.cs` | Billboard, цвет, fade и occlusion исходной Corona. |
-| `Assets/Scripts/Rendering/L2MapEffectBootstrap.cs` | Runtime-подключение картовых эффектов. |
-| `Assets/Scripts/Rendering/Sky/DayNightCycle.cs` | Смена времени суток и параметры солнца. |
+| `Assets/Scripts/Rendering/L2BspLightmapVariants.cs` | Selection of the original BSP lightmap variant by time of day. |
+| `Assets/Scripts/Rendering/L2StaticMeshActorLight.cs` | StaticMesh actor lighting parameters. |
+| `Assets/Scripts/Rendering/L2StaticMeshLocalLighting.cs` | Recalculation of local-light vertex colors. |
+| `Assets/Scripts/Rendering/L2StaticMeshVertexDatabase.cs` | Access to original USX vertices and mappings. |
+| `Assets/Scripts/Rendering/L2MovableStaticMeshActor.cs` | Movement of `L2MovableStaticMeshActor`. |
+| `Assets/Scripts/Rendering/L2LegacyMovableStaticMeshActor.cs` | Movement of the legacy `MovableStaticMeshActor`. |
+| `Assets/Scripts/Rendering/L2SquareSunMask.cs` | Runtime diagnostics and application of sun-mask data. |
+| `Assets/Scripts/Rendering/L2ZoneEnvironment.cs` | Camera ZoneInfo selection and interior fog. |
+| `Assets/Scripts/Rendering/L2MapCorona.cs` | Billboard, color, fade and occlusion of the original Corona. |
+| `Assets/Scripts/Rendering/L2MapEffectBootstrap.cs` | Runtime connection of map effects. |
+| `Assets/Scripts/Rendering/Sky/DayNightCycle.cs` | Time-of-day changes and sun parameters. |
 
-### Шейдеры
+### Shaders
 
-Основные world-шейдеры находятся в:
+The main world shaders are located in:
 
 ```text
 Assets/Resources/Data/Shaders/World/
 ```
 
-Наиболее важные:
+The most important ones are:
 
 ```text
 L2StaticMeshModulate2X.shader
@@ -393,47 +393,47 @@ L2WaterModulate2X.shader
 L2Corona.shader
 ```
 
-Общие вычисления находятся рядом в `L2Modulate2XLighting.hlsl`, `L2TerrainCommon.hlsl`, `L2TreeCommon.hlsl` и `L2WaterCommon.hlsl`.
+Shared calculations are located nearby in `L2Modulate2XLighting.hlsl`, `L2TerrainCommon.hlsl`, `L2TreeCommon.hlsl` and `L2WaterCommon.hlsl`.
 
 ## L2unpacker / l2-unity-maps-parser
 
-Новый публичный репозиторий `l2-unity-maps-parser` содержит актуальную переносимую версию Java-кода и скриптов. В исходном `L2unpacker` основные Java-файлы имеют ту же структуру `SaveMap/src`.
+The new public `l2-unity-maps-parser` repository contains the current portable version of the Java code and scripts. In the original `L2unpacker`, the main Java files use the same `SaveMap/src` structure.
 
-### Точка входа и manifest
+### Entry point and manifest
 
-| Файл | Назначение |
+| File | Purpose |
 |---|---|
-| `SaveMap/src/savemap/square/Square.java` | CLI `Square <map.unr> <outDir> all ...`; разбирает аргументы и запускает экспорт. |
-| `SaveMap/src/savemap/square/Catalog.java` | Список и порядок частей карты, создание `square.json`. |
-| `SaveMap/src/savemap/square/Job.java` | Контекст одного экспорта: UNR, вывод, client system, textures и engine jar. |
-| `SaveMap/src/savemap/square/Part.java` | Общий интерфейс части экспорта. |
-| `SaveMap/src/savemap/square/Manifest.java` | Описание одной строки `parts[]` в manifest. |
+| `SaveMap/src/savemap/square/Square.java` | CLI `Square <map.unr> <outDir> all ...`; parses arguments and starts the export. |
+| `SaveMap/src/savemap/square/Catalog.java` | List and order of map parts, and creation of `square.json`. |
+| `SaveMap/src/savemap/square/Job.java` | Context of a single export: UNR, output, client system, textures and engine jar. |
+| `SaveMap/src/savemap/square/Part.java` | Common interface for an export part. |
+| `SaveMap/src/savemap/square/Manifest.java` | Definition of one `parts[]` entry in the manifest. |
 
-### Читатели UNR и native-данных
+### UNR and native-data readers
 
-| Файл | Назначение |
+| File | Purpose |
 |---|---|
-| `SaveMap/src/savemap/PackageCrypt.java` | Расшифровка/шифрование пакетов Lineage II. |
-| `SaveMap/src/savemap/PackageReader.java` | Чтение таблиц Unreal Package и exports. |
-| `SaveMap/src/savemap/MapPackage.java` | Модель прочитанного пакета. |
-| `SaveMap/src/savemap/unr/UnrPropertyReader.java` | Tagged properties Unreal. |
-| `SaveMap/src/savemap/unr/UnrDefaultsRegistry.java` | Tagged class defaults из `Core.u` и `Engine.u`. |
-| `SaveMap/src/savemap/unr/UnrStaticMeshInstanceReader.java` | Native `StaticMeshInstance`, local lights и LightRecordsB. |
-| `SaveMap/src/savemap/unr/UnrNative.java` | Безопасный native cursor и учёт прочитанных диапазонов. |
-| `SaveMap/src/savemap/unr/UnrVertMeshReader.java` | Исходные VertMesh, кадры и VAT sidecar. |
+| `SaveMap/src/savemap/PackageCrypt.java` | Decryption/encryption of Lineage II packages. |
+| `SaveMap/src/savemap/PackageReader.java` | Reading Unreal Package tables and exports. |
+| `SaveMap/src/savemap/MapPackage.java` | Model of a parsed package. |
+| `SaveMap/src/savemap/unr/UnrPropertyReader.java` | Unreal tagged properties. |
+| `SaveMap/src/savemap/unr/UnrDefaultsRegistry.java` | Tagged class defaults from `Core.u` and `Engine.u`. |
+| `SaveMap/src/savemap/unr/UnrStaticMeshInstanceReader.java` | Native `StaticMeshInstance`, local lights and LightRecordsB. |
+| `SaveMap/src/savemap/unr/UnrNative.java` | Safe native cursor and tracking of consumed ranges. |
+| `SaveMap/src/savemap/unr/UnrVertMeshReader.java` | Original VertMesh, frames and VAT sidecar. |
 
-### Части карты
+### Map parts
 
-| Файл | Назначение |
+| File | Purpose |
 |---|---|
-| `SaveMap/src/savemap/BspLightmap.java` | BSP surfaces, исходные Beast-lightmaps, стены, полы и zone environments. |
-| `SaveMap/src/savemap/BspSurface.java` | Разбор BSP surface и материальных ссылок. |
-| `SaveMap/src/savemap/square/StaticMeshes.java` | StaticMesh и movable-акторы, transforms, local lights и texture animations. |
-| `SaveMap/src/savemap/square/SunMasks.java` | Точные солнечные маски LightRecordsB и вызов экспорта USX-вершин. |
-| `SaveMap/src/savemap/square/TerrainShadows.java` | Чтение сохранённых окон интенсивности TerrainSector. |
-| `SaveMap/src/savemap/square/SquareLights.java` | Свойства Light/Corona и исходные цвета. |
-| `SaveMap/src/savemap/square/Effects.java` | Emitter, Sprite/Mesh/VertMeshEmitter и defaults. |
-| `SaveMap/src/savemap/unr/UnrTextureAnimations.java` | AnimNext и ссылки кадров. |
+| `SaveMap/src/savemap/BspLightmap.java` | BSP surfaces, original Beast lightmaps, walls, floors and zone environments. |
+| `SaveMap/src/savemap/BspSurface.java` | Parsing BSP surfaces and material references. |
+| `SaveMap/src/savemap/square/StaticMeshes.java` | StaticMesh and movable actors, transforms, local lights and texture animations. |
+| `SaveMap/src/savemap/square/SunMasks.java` | Exact LightRecordsB sun masks and invocation of USX vertex export. |
+| `SaveMap/src/savemap/square/TerrainShadows.java` | Reading saved TerrainSector intensity windows. |
+| `SaveMap/src/savemap/square/SquareLights.java` | Light/Corona properties and original colors. |
+| `SaveMap/src/savemap/square/Effects.java` | Emitter, Sprite/Mesh/VertMeshEmitter and defaults. |
+| `SaveMap/src/savemap/unr/UnrTextureAnimations.java` | AnimNext and frame references. |
 
 ### Terrain
 
@@ -444,21 +444,21 @@ SaveMap/src/savemap/TerrainQuads.java
 SaveMap/src/savemap/HeightModel.java
 ```
 
-Они читают TerrainInfo/TerrainSector, высоты, слои, маски и преобразование координат.
+These files read TerrainInfo/TerrainSector, heights, layers, masks and coordinate conversion.
 
-### Engine и PowerShell
+### Engine and PowerShell
 
-| Файл | Назначение |
+| File | Purpose |
 |---|---|
-| `engine/src/main/java/l2unpacker/Main.java` | CLI собранного `L2Engine.jar`. |
-| `engine/src/main/java/l2unpacker/PackageCommands.java` | Экспорт StaticMesh-вершин и остальные engine-команды. |
-| `engine/build.gradle` | Maven-зависимости и ShadowJar. |
-| `tools/Build-Map-Json.ps1` | Только UNR → JSON. |
-| `tools/Export-Map.ps1` | Полный UNR → JSON → ресурсы → Unity scene. |
+| `engine/src/main/java/l2unpacker/Main.java` | CLI of the built `L2Engine.jar`. |
+| `engine/src/main/java/l2unpacker/PackageCommands.java` | StaticMesh vertex export and other engine commands. |
+| `engine/build.gradle` | Maven dependencies and ShadowJar. |
+| `tools/Build-Map-Json.ps1` | UNR → JSON only. |
+| `tools/Export-Map.ps1` | Complete UNR → JSON → assets → Unity scene. |
 | `tools/Export-StaticMeshes.ps1` | USX → PSKX → world FBX. |
-| `tools/Export-StaticMeshMaterials.ps1` | Material graph, слоты и текстуры StaticMesh. |
-| `tools/Export-SquareTextures.ps1` | Текстуры BSP, Terrain и Corona. |
-| `tools/Export-MapEffectMeshes.ps1` | Mesh и материалы картовых эффектов. |
-| `tools/PskMaterialSlots.ps1` | Чтение исходных material indices из PSKX FACE. |
-| `tools/blender/psk_to_fbx.py` | Параметры Blender-конвертации PSK/PSKX в FBX. |
-| `tools/blender/io_import_scene_unreal_psa_psk_280.py` | Blender-импортёр PSK/PSKX. |
+| `tools/Export-StaticMeshMaterials.ps1` | StaticMesh material graph, slots and textures. |
+| `tools/Export-SquareTextures.ps1` | BSP, Terrain and Corona textures. |
+| `tools/Export-MapEffectMeshes.ps1` | Map effect meshes and materials. |
+| `tools/PskMaterialSlots.ps1` | Reading original material indices from PSKX FACE. |
+| `tools/blender/psk_to_fbx.py` | Blender PSK/PSKX-to-FBX conversion parameters. |
+| `tools/blender/io_import_scene_unreal_psa_psk_280.py` | Blender PSK/PSKX importer. |
